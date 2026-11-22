@@ -1,0 +1,53 @@
+{
+  "name": "dsh-session-rename-dblclick",
+  "version": "0.3.0",
+  "description": "就地重命名会话：顶栏标题单击、侧边栏会话行双击，原地换成输入框，Enter 保存、Esc 取消。",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "session",
+    "rename"
+  ],
+  "license": "MIT",
+  "author": "暮迟",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DDDMUC/dsh-session-rename-dblclick.git"
+  },
+  "homepage": "https://github.com/DDDMUC/dsh-session-rename-dblclick#readme",
+  "bugs": {
+    "url": "https://github.com/DDDMUC/dsh-session-rename-dblclick/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  }
+}
