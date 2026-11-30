@@ -1,4 +1,4 @@
-// dsh-session-rename-dblclick — host half.
+// dsh-session-inline-rename — host half.
 //
 // One loopback-only route serves the browser half:
 //
@@ -11,7 +11,7 @@
 // product defines them. No SDK import: every service resolves through the
 // cordis context at call time, and a profile without the controller degrades to
 // the `sessionTitle` fold instead of failing to load.
-export const name = 'dsh-session-rename-dblclick'
+export const name = 'dsh-session-inline-rename'
 
 const ROUTE_PREFIX = '/dsh-session-rename'
 const MAX_TITLE = 200

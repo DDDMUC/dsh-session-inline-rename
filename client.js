@@ -1,17 +1,19 @@
-// dsh-session-rename-dblclick — client half.
+// dsh-session-inline-rename — client half.
 //
-// Double-clicking a Session title renames it in place — in both places the
-// product shows that title:
+// Clicking the header Session title renames it in place. Only that surface:
 //
-//   * the sidebar Session row          `[class*="_sessionRow"]`
 //   * the header breadcrumb title      `[class*="_crumbCurrent"]`
+//
+// The sidebar row is deliberately NOT ours. Its single click opens the session
+// and the product owns renaming there, so taking the gesture would only make
+// opening a session slower.
 //
 // Neither surface exposes a title slot (`sidebar.workspaces` and
 // `conversation.session.header` are single slots whose replacement would shadow
 // the shipped row and header), so this module decorates the rendered DOM and
 // keeps every mutation reversible:
 //
-//   * one capture-phase `dblclick` listener on `document`;
+//   * one capture-phase `click` listener on `document`;
 //   * a floating <input> placed over the title box, with the title's own
 //     computed font, so the swap reads as in-place editing;
 //   * the title element is hidden with `visibility` while editing and restored
@@ -23,9 +25,9 @@
 //     so the row updates even if the title projection lags.
 //
 // Selectors key on CSS-module local suffixes, never on the build-hashed prefix
-// (`wnFoaW_title` today): that prefix changes on every build.
+// (`_crumbCurrent` today): that prefix changes on every build.
 window.__ModuleLoader__.load({
-  id: 'dsh-session-rename-dblclick',
+  id: 'dsh-session-inline-rename',
   factory: () => {
     const ROUTE = '/dsh-session-rename/rename'
     const MAX_TITLE = 200
@@ -472,7 +474,7 @@ window.__ModuleLoader__.load({
       }
       // One line of arithmetic in the console: if the pill ever looks wrong again, the
       // numbers are already printed instead of guessed at.
-      console.info('[dsh-session-rename-dblclick] box', {
+      console.info('[dsh-session-inline-rename] box', {
         surface: target.surface,
         left: box.left,
         top: box.top,
@@ -761,7 +763,7 @@ window.__ModuleLoader__.load({
       // a second listener pair would open two editors over the same title.
       if (typeof window !== 'undefined' && window.__DSH_SESSION_RENAME__) return
       if (typeof window !== 'undefined') window.__DSH_SESSION_RENAME__ = true
-      console.info('[dsh-session-rename-dblclick] ready — click the header title to rename')
+      console.info('[dsh-session-inline-rename] ready — click the header title to rename')
       const install = () => {
         document.addEventListener('click', onClick, true)
         document.addEventListener('click', onRowClick, true)
