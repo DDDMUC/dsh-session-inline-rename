@@ -28,7 +28,9 @@
 // (`_crumbCurrent` today): that prefix changes on every build.
 window.__ModuleLoader__.load({
   id: 'dsh-session-inline-rename',
-  factory: () => {
+  factory: (require) => {
+    const React = require('react')
+    const h = React.createElement
     const ROUTE = '/dsh-session-rename/rename'
     const MAX_TITLE = 200
     const STYLE_ATTR = 'data-dsh-session-rename'
