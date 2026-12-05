@@ -1,7 +1,7 @@
 {
   "name": "dsh-session-inline-rename",
-  "version": "0.3.2",
-  "description": "就地重命名会话：顶栏标题单击、侧边栏会话行双击，原地换成输入框，Enter 保存、Esc 取消。",
+  "version": "0.4.0",
+  "description": "就地重命名会话：单击顶栏标题，原地换成输入框，Enter 保存、Esc 取消。",
   "type": "module",
   "main": "index.js",
   "exports": {
@@ -23,7 +23,8 @@
     "dsh",
     "dsh-plugin",
     "session",
-    "rename"
+    "rename",
+    "header"
   ],
   "license": "MIT",
   "author": "暮迟",

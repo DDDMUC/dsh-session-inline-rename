@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.4.0
+
+**拆包。** 侧栏单击延迟独立成 `dsh-session-click-delay`，这个插件只留顶栏改名。
+
+### 移除
+
+- **侧栏会话行的点击闸门**（`HOLD_MS` 那一整套：`onRowClick` / `onRowDoubleClick` /
+  `replayClick` / `releaseHeldClick` / `readHoldMs` / `writeHoldMs`）。
+  它是为了让 **DSH 自己的**行双击改名不被抢走，跟本插件的顶栏改名无关，
+  放在一起既误导用户，也让两个功能的开关纠缠。现在归 `dsh-session-click-delay`。
+- **设置卡**（`DelayCard` / `CARD_CSS` / `ensureCardStyle`）。它唯一那一项就是点击延迟，
+  跟着一起搬走了。本插件不再有可调项，因此也不再注册 `plugins.row.config`。
+
+### 保留
+
+- 单击**顶栏面包屑标题**（`[class*="_crumbCurrent"]`）就地改名。
+- `POST /dsh-session-rename/rename`（宿主侧），走 DSH 自己的 `sessionController.rename`。
+
 ## 0.3.1
 
 - **双击改名的等待时间可调**：内置 120ms 改成设置项（0–600ms，0 即不按住）。
