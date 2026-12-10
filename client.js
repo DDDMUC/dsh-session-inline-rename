@@ -34,6 +34,8 @@ window.__ModuleLoader__.load({
     const ROUTE = '/dsh-session-rename/rename'
     const MAX_TITLE = 200
     const STYLE_ATTR = 'data-dsh-session-rename'
+    /** Set on <html> while the field is open; see the .dsr-editing rule below. */
+    const EDITING_ATTR = 'data-dsr-editing'
 
     const zh = typeof navigator !== 'undefined' && /^zh/i.test(navigator.language || '')
     const text = zh
@@ -49,62 +51,134 @@ window.__ModuleLoader__.load({
     // --- styling ---------------------------------------------------------------
 
     /** One <style> element, keyed so a reload never stacks duplicates. */
+    /**
+     * The stylesheet text, kept in one place so a live page can be brought up to date.
+     *
+     * This used to read `if (document.querySelector(...)) return`, which made the sheet
+     * write-once: a page that already carried it kept whatever CSS it had at load time,
+     * forever. DSH reloads client modules without a full document reload, so a fix to
+     * any rule below would never reach a window that was already open - the code would
+     * be new and the rendering would not. That is exactly how a stale `.dsr-input` rule
+     * kept painting a second pill after the source had been fixed.
+     */
+    const STYLE_TEXT = `/*
+ * One box, and the text never moves into it: the box is positioned by
+ * NEGATIVE offsets equal to its own padding + border, so the glyphs stay
+ * exactly where the title drew them. No size or position change on enter
+ * or leave - only the border and shadow appear.
+ */
+.dsr-wrap {
+  position: fixed; z-index: 2147483000; box-sizing: border-box;
+  display: flex; align-items: center;
+  margin: 0; border: 1px solid transparent; background: transparent;
+  box-shadow: none; transition: none;
+}
+/* Editing: the colours are set inline by openEditor from tokens resolved INSIDE
+   the theme scope. They cannot live here - this overlay hangs off <body>, where
+   the theme variables do not exist, so a var() would fall back to something
+   invented (that is exactly how the ring once came out black). */
+/*
+ * Idle affordance. It CANNOT be a pseudo-element on the title: the product's
+ * crumb is display:inline-block with overflow hidden, so anything drawn outside
+ * its box is clipped away. So the ring is its own fixed overlay, positioned
+ * with exactly the same maths as the editor - hovering previews the box that
+ * is about to appear.
+ */
+.dsr-ring {
+  position: fixed; z-index: 2147482999; display: none; box-sizing: border-box;
+  pointer-events: none; background: transparent;
+  /* The reference paints its hover pill with the host tokens; hand-rolled rgba
+     never matches a themed build. */
+  border: 1px solid var(--dsw-alias-border-l2, color-mix(in srgb, currentColor 16%, transparent));
+  box-shadow: var(--dsw-shadow-lv2, 0 2px 8px 0 rgba(0, 0, 0, .04));
+  transition:
+    border-color var(--ds-transition-duration, 120ms) var(--ds-ease-in-out, ease),
+    box-shadow var(--ds-transition-duration, 120ms) var(--ds-ease-in-out, ease);
+}
+/*
+ * The title the field is covering.
+ *
+ * openEditor hides its own node with an inline visibility, but React owns that
+ * node: a re-render replaces it, the inline style goes with it, and the title
+ * reappears UNDER the field - which reads as two nested pills. Keying the rule
+ * off an attribute on <html> means every crumb is covered while the editor is
+ * open, including one React creates a moment later.
+ *
+ * visibility and not display: the crumb's box has to stay, because the field is
+ * positioned from its geometry.
+ */
+html[data-dsr-editing] [class*="_crumbCurrent"] { visibility: hidden !important; }
+/*
+ * The hover ring must never coexist with the field. showRing() already refuses while
+ * the marker is up, but that guard is JavaScript and therefore ordered against hover
+ * delivery; this one is not. On the desktop shell a ring still painted over an open
+ * editor, sized to the text (94px) rather than to the field (263px) - the ring, not a
+ * focus outline. A stylesheet rule cannot lose that race.
+ */
+html[data-dsr-editing] .dsr-ring { display: none !important; }
+.dsr-input {
+  display: block; width: 100%; box-sizing: border-box;
+  margin: 0; padding: 0; border: 0; outline: none;
+  background: transparent; color: inherit; font: inherit;
+  letter-spacing: inherit; text-align: inherit;
+  /*
+   * appearance:none keeps the platform widget from painting anything of its own
+   * inside the field. Measured in Chromium 153, it changes no pixel of this pill
+   * on its own - it is belt and braces, not the fix below.
+   */
+  -webkit-appearance: none;
+  appearance: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+/*
+ * THE two-box fix.
+ *
+ * Setting outline:none on the element itself does not survive focus: the
+ * browser's own :focus-visible rule wins, and it paints a 2px ring just outside
+ * the input's box. Since the input sits 14px inside the wrapper, that ring lands
+ * inside the wrapper's own 1px inset shadow - an outer pill and an inner one,
+ * which is exactly the report.
+ *
+ * Measured on a live page, the ring computes to 2px rgba(76, 141, 255, 0.45),
+ * and over the field's grey that composites to rgb(169, 198, 251) - the pale
+ * blue edge in the screenshots. Repeating outline:none on the two focus
+ * pseudo-classes outranks the browser's rule; adding only this took the paint
+ * list from two candidates down to one.
+ */
+.dsr-input:focus,
+.dsr-input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.dsr-toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+  z-index: 2147483001; max-width: 62vw; padding: 8px 12px;
+  border-radius: 8px; font-size: 12.5px; line-height: 1.5;
+  background: var(--dsw-alias-bg-overlay, #ffffff);
+  color: var(--dsw-alias-state-error-primary, #d33);
+  border: 1px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, .15));
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .18);
+}`
+
+    /**
+     * Install or refresh the stylesheet.
+     *
+     * Refresh, not create: the text is compared before writing, so a reload replaces a
+     * stale sheet and an unchanged one costs nothing.
+     */
     function ensureStyle() {
-      if (document.querySelector(`style[${STYLE_ATTR}]`)) return
-      const style = document.createElement('style')
-      style.setAttribute(STYLE_ATTR, '')
-      style.textContent = `
-        /*
-         * One box, and the text never moves into it: the box is positioned by
-         * NEGATIVE offsets equal to its own padding + border, so the glyphs stay
-         * exactly where the title drew them. No size or position change on enter
-         * or leave - only the border and shadow appear.
-         */
-        .dsr-wrap {
-          position: fixed; z-index: 2147483000; box-sizing: border-box;
-          display: flex; align-items: center;
-          margin: 0; border: 1px solid transparent; background: transparent;
-          box-shadow: none; transition: none;
-        }
-        /* Editing: the colours are set inline by openEditor from tokens resolved INSIDE
-           the theme scope. They cannot live here - this overlay hangs off <body>, where
-           the theme variables do not exist, so a var() would fall back to something
-           invented (that is exactly how the ring once came out black). */
-        /*
-         * Idle affordance. It CANNOT be a pseudo-element on the title: the product's
-         * crumb is display:inline-block with overflow hidden, so anything drawn outside
-         * its box is clipped away. So the ring is its own fixed overlay, positioned
-         * with exactly the same maths as the editor - hovering previews the box that
-         * is about to appear.
-         */
-        .dsr-ring {
-          position: fixed; z-index: 2147482999; display: none; box-sizing: border-box;
-          pointer-events: none; background: transparent;
-          /* The reference paints its hover pill with the host tokens; hand-rolled rgba
-             never matches a themed build. */
-          border: 1px solid var(--dsw-alias-border-l2, color-mix(in srgb, currentColor 16%, transparent));
-          box-shadow: var(--dsw-shadow-lv2, 0 2px 8px 0 rgba(0, 0, 0, .04));
-          transition:
-            border-color var(--ds-transition-duration, 120ms) var(--ds-ease-in-out, ease),
-            box-shadow var(--ds-transition-duration, 120ms) var(--ds-ease-in-out, ease);
-        }
-        .dsr-input {
-          display: block; width: 100%; box-sizing: border-box;
-          margin: 0; padding: 0; border: 0; outline: none;
-          background: transparent; color: inherit; font: inherit;
-          letter-spacing: inherit; text-align: inherit;
-        }
-        .dsr-toast {
-          position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
-          z-index: 2147483001; max-width: 62vw; padding: 8px 12px;
-          border-radius: 8px; font-size: 12.5px; line-height: 1.5;
-          background: var(--dsw-alias-bg-overlay, #ffffff);
-          color: var(--dsw-alias-state-error-primary, #d33);
-          border: 1px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, .15));
-          box-shadow: 0 6px 20px rgba(0, 0, 0, .18);
-        }
-      `
-      document.head.appendChild(style)
+      if (typeof document === 'undefined' || document === null) return null
+      const head = document.head === null || document.head === undefined ? null : document.head
+      if (head === null) return null
+      let style = document.querySelector(`style[${STYLE_ATTR}]`)
+      if (style === null) {
+        style = document.createElement('style')
+        style.setAttribute(STYLE_ATTR, '')
+        head.appendChild(style)
+      }
+      if (style.textContent !== STYLE_TEXT) style.textContent = STYLE_TEXT
+      return style
     }
 
     /** One transient message, reused so repeated failures cannot stack. */
@@ -246,6 +320,10 @@ window.__ModuleLoader__.load({
       if (!current) return
       editor = null
       current.closed = true
+      if (typeof document !== 'undefined' && document.documentElement !== null &&
+          typeof document.documentElement.removeAttribute === 'function') {
+        document.documentElement.removeAttribute(EDITING_ATTR)
+      }
       const { targetEl } = current
       // One editor exists at a time, but remove every stray node: a second
       // module instance would otherwise leave an input behind.
@@ -364,6 +442,15 @@ window.__ModuleLoader__.load({
     /** Show the hover ring around a header title, in the editor's own geometry. */
     function showRing(titleEl) {
       if (editor !== null) return
+      // The same marker that hides the underlying crumb. `editor` alone was not enough:
+      // on Electron the ring still got painted over an open field, which means a hover
+      // reached this function while the slot looked empty. The attribute is set the
+      // instant the editor is claimed and removed when it closes, so it cannot be
+      // raced - and it is also what stops a ring from being drawn during the frame
+      // in which React still owns the crumb.
+      if (typeof document !== 'undefined' && document.documentElement !== null &&
+        document.documentElement.hasAttribute !== undefined &&
+        document.documentElement.hasAttribute(EDITING_ATTR)) return
       const title = (titleEl.textContent || '').trim()
       const box = boxOf(titleEl, title, 'header')
       if (box.width < 24 || box.height < 14) return
@@ -389,6 +476,16 @@ window.__ModuleLoader__.load({
     function hideRing() {
       ringOwner = null
       if (ringEl !== null) ringEl.style.display = 'none'
+    }
+
+    /** Test seam: what a probe reads without a devtools console. */
+    function ringState() {
+      return {
+        rings: document.querySelectorAll('.dsr-ring').length,
+        wraps: document.querySelectorAll('.dsr-wrap').length,
+        display: ringEl === null ? null : (ringEl.style.display || '(unset)'),
+        owner: ringOwner === null ? null : 'set',
+      }
     }
 
     /**
@@ -458,6 +555,21 @@ window.__ModuleLoader__.load({
       const title = (titleEl.textContent || '').trim()
       const rect = titleEl.getBoundingClientRect()
       if (rect.width < 8 || rect.height < 8) return
+      // Claim the editor slot BEFORE touching the ring.
+      //
+      // onHover() bails on `editor`, and openEditor down below spends sixty-odd lines
+      // building the box. With the slot still empty through that window, any mouseover
+      // the DOM churn provokes re-entered showRing() - which drew the ring straight back
+      // over the field. Worse: hideRing() had already cleared ringOwner, so the next
+      // onOut() returned early and nothing ever hid the new ring again. Two boxes.
+      //
+      // The placeholder is replaced by the real state further down; `closed` is what
+      // finish() and commit() test, so it has to start false either way.
+      const placeholder = { closed: false, targetEl: titleEl, sessionId, previousVisibility: titleEl.style.visibility }
+      editor = placeholder
+      // Raise the marker with the claim, not ninety lines later. Everything that could
+      // paint a second pill - the hover ring, a crumb React re-created - keys off it.
+      document.documentElement.setAttribute(EDITING_ATTR, '')
       hideRing()
       // The hover ring has just drawn this exact pill, so entering the editor is a
       // change of colour, not of geometry.
@@ -488,7 +600,6 @@ window.__ModuleLoader__.load({
         brand,
         title: rect.width + 'x' + rect.height,
       })
-
       const wrap = document.createElement('div')
       wrap.className = 'dsr-wrap'
       wrap.dataset.editing = 'true'
@@ -522,9 +633,8 @@ window.__ModuleLoader__.load({
       input.setAttribute('aria-label', '重命名会话')
       wrap.appendChild(input)
 
-      const previousVisibility = titleEl.style.visibility
-      const state = { closed: false, targetEl: titleEl, sessionId, previousVisibility }
-      editor = state
+      const state = placeholder
+      state.previousVisibility = titleEl.style.visibility
 
       const commit = () => {
         if (state.closed) return
@@ -551,6 +661,12 @@ window.__ModuleLoader__.load({
 
       document.body.appendChild(wrap)
       titleEl.style.visibility = 'hidden'
+      // ...and again from a stylesheet, because the inline style above only holds while
+      // React keeps reconciling THIS node. A re-render that replaces the crumb element
+      // drops the inline style, the title reappears underneath the field, and the user
+      // sees two nested pills. The attribute + descendant selector survives that: any
+      // node that is (or becomes) a crumb is hidden while the editor is open.
+      document.documentElement.setAttribute(EDITING_ATTR, '')
       const focusNow = () => {
         if (state.closed) return
         input.focus({ preventScroll: true })
