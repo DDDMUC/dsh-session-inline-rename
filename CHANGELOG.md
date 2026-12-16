@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.2
+
+### 防撞
+
+- **输入框的 CSS scope 到 `.dsr-wrap` 下**：原来是裸的 `.dsr-input` / `.dsr-input:focus-visible`。
+  插件的 `<style>` 直接进 `<head>`，全局生效 —— 别的插件只要也有同名的 `.dsr-input`，
+  就会被本插件的规则命中（0.0.4 之前的 dsh-sidebar-rail 就是：88px 宽 + 2px 蓝描边）。
+  现在选择器是 `.dsr-wrap .dsr-input`（类名不变），只作用于本插件自己的包裹层。
+- 新增回归测试：源文件里不能残留裸的 `.dsr-input` 选择器。
+
 ## 0.4.1
 
 **正式版。** 0.4.1-alpha.1 / 0.4.1-alpha.2 的修复进入正式版。
