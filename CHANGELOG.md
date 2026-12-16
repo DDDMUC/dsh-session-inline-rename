@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.1
+
+**正式版。** 0.4.1-alpha.1 / 0.4.1-alpha.2 的修复进入正式版。
+
+- **改名双框**：本插件这一侧早已压掉 input 的 `:focus-visible` outline 与 hover ring。
+  剩下的一圈 2px 蓝边来自 `dsh-sidebar-rail` 0.0.4 之前在设置卡片里写的同名
+  `.dsr-input:focus-visible`（`outline: 2px solid rgba(76,141,255,.45)`、`width: 88px`）。
+  那条规则直接插进 `<head>`，和本插件的输入框同名字，于是把输入框撑窄并重画了描边。
+  已在 `dsh-sidebar-rail` 0.0.4 修掉：规则都收在 `.dsr-form` 下，类名改成 `.dsr-number-input`。
+- **相对 0.4.1-alpha.2 没有代码改动**。
+
 ## 0.4.1-alpha.2
 
 **作者署名改为 DDDMUC。**
