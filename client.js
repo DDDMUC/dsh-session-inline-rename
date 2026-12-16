@@ -116,7 +116,7 @@ html[data-dsr-editing] [class*="_crumbCurrent"] { visibility: hidden !important;
  * focus outline. A stylesheet rule cannot lose that race.
  */
 html[data-dsr-editing] .dsr-ring { display: none !important; }
-.dsr-input {
+.dsr-wrap .dsr-input {
   display: block; width: 100%; box-sizing: border-box;
   margin: 0; padding: 0; border: 0; outline: none;
   background: transparent; color: inherit; font: inherit;
@@ -146,8 +146,8 @@ html[data-dsr-editing] .dsr-ring { display: none !important; }
  * pseudo-classes outranks the browser's rule; adding only this took the paint
  * list from two candidates down to one.
  */
-.dsr-input:focus,
-.dsr-input:focus-visible {
+.dsr-wrap .dsr-input:focus,
+.dsr-wrap .dsr-input:focus-visible {
   outline: none;
   box-shadow: none;
 }

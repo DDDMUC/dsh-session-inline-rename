@@ -64,12 +64,12 @@ test('hiding the ring forgets its owner, so onOut must not be relied on afterwar
 // outranks it, so the reset has to be repeated on the focus pseudo-classes.
 
 test('the input resets its outline on the focus pseudo-classes, not just the element', () => {
-  const base = source.match(/.dsr-input {([^}]*)}/)
+  const base = source.match(/.dsr-wrap \.dsr-input {([^}]*)}/)
   assert.ok(base, 'the base .dsr-input rule exists')
   assert.match(base[1], /outline: none/, 'the element itself drops the outline')
 
   // Both spellings, because engines disagree about when :focus-visible matches.
-  const focus = source.match(/.dsr-input:focus,\s*\n\s*\.dsr-input:focus-visible \{([^}]*)\}/)
+  const focus = source.match(/.dsr-wrap \.dsr-input:focus,\s*\n\s*\.dsr-wrap \.dsr-input:focus-visible \{([^}]*)\}/)
   assert.ok(focus, 'a rule covers :focus and :focus-visible')
   assert.match(focus[1], /outline: none/, 'and that rule is what outranks the browser')
 })
@@ -112,4 +112,15 @@ test('CSS, not only JavaScript, keeps the ring off an open editor', () => {
     'the editing marker hides the ring')
   assert.match(source, /html\[data-dsr-editing\] \[class\*="_crumbCurrent"\] \{ visibility: hidden !important; \}/,
     'and still hides the crumb underneath')
+})
+
+test('every .dsr-input selector is scoped under .dsr-wrap', () => {
+  // A <style> in <head> is global. dsh-sidebar-rail's settings card once carried a
+  // bare .dsr-input rule; with the same class name it restyled this editor (88px wide,
+  // 2px outline) - the double box. Keep every .dsr-input selector under our own wrapper
+  // so a same-named class from another plugin can never match these rules again.
+  const selectors = source.match(/(^|\n)\s*\.dsr-input(?=[\s:,.{])/g) ?? []
+  assert.equal(selectors.length, 0, 'no bare .dsr-input selector is left')
+  assert.match(source, /\.dsr-wrap \.dsr-input \{/)
+  assert.match(source, /\.dsr-wrap \.dsr-input:focus-visible \{/)
 })
